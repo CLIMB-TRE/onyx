@@ -1,0 +1,32 @@
+# systemd unit for the Onyx gunicorn server.
+#
+# Install:
+#   ./scripts/stop.sh   # stop any instance started by start.sh
+#   sudo cp scripts/onyx.service /etc/systemd/system/onyx.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now onyx
+
+[Unit]
+Description=Onyx API (gunicorn)
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+# onyx.gunicorn.py sets daemon = True, so gunicorn forks into the background
+# and systemd follows it through the PID file.
+Type=forking
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/onyx
+RuntimeDirectory=onyx
+PIDFile=/run/onyx/gunicorn.pid
+ExecStart=/home/ubuntu/onyx/.venv/bin/gunicorn -c onyx/onyx.gunicorn.py --pid /run/onyx/gunicorn.pid
+# HUP reloads gunicorn's code and config without dropping connections
+ExecReload=/bin/kill -HUP $MAINPID
+# SIGTERM (the default) makes gunicorn shut down gracefully
+TimeoutStopSec=70
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
